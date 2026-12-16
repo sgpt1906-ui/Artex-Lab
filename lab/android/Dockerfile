@@ -26,7 +26,8 @@ RUN set -eux; \
     xz -d -c /tmp/frida-server.xz > /usr/local/bin/frida-server; chmod +x /usr/local/bin/frida-server; rm /tmp/frida-server.xz
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir \
     frida-tools mitmproxy androguard pyaxmlparser pefile
-COPY lab-start.sh lab-ready.sh /usr/local/bin/
+COPY lab-start.sh /usr/local/bin/lab-start
+COPY lab-ready.sh /usr/local/bin/lab-ready
 RUN chmod +x /usr/local/bin/lab-start /usr/local/bin/lab-ready
 WORKDIR /session
 ENTRYPOINT ["/usr/local/bin/lab-start"]

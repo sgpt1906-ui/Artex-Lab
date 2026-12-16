@@ -16,7 +16,8 @@ RUN set -eux; \
     rm -rf /tmp/floss /tmp/floss.zip; \
     curl -fsSL -o /tmp/capa.zip https://github.com/mandiant/capa/releases/download/v10.0.0/capa-v10.0.0-linux.zip; \
     unzip -q /tmp/capa.zip -d /usr/local/bin; chmod +x /usr/local/bin/capa; rm /tmp/capa.zip
-COPY lab-start.sh lab-ready.sh /usr/local/bin/
+COPY lab-start.sh /usr/local/bin/lab-start
+COPY lab-ready.sh /usr/local/bin/lab-ready
 RUN chmod +x /usr/local/bin/lab-start /usr/local/bin/lab-ready
 WORKDIR /session
 ENTRYPOINT ["/usr/local/bin/lab-start"]
