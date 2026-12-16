@@ -25,7 +25,12 @@ RUN set -eux; \
     unzip -q /tmp/capa.zip -d /usr/local/bin && rm /tmp/capa.zip; \
     chmod +x /usr/local/bin/capa
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir \
-    pefile lief capstone unicorn yara-python androguard pyaxmlparser flare-capa flare-floss
+    pefile lief capstone unicorn yara-python androguard pyaxmlparser
+RUN set -eux; \
+    curl -fsSL -o /tmp/floss.zip https://github.com/mandiant/flare-floss/releases/download/v3.2.0/floss-v3.2.0-linux.zip; \
+    unzip -q /tmp/floss.zip -d /tmp/floss; \
+    f=$(find /tmp/floss -type f -name floss | head -1); install -m 0755 "$f" /usr/local/bin/floss; \
+    rm -rf /tmp/floss /tmp/floss.zip
 COPY lab-ready.sh /usr/local/bin/lab-ready
 RUN chmod +x /usr/local/bin/lab-ready && lab-ready
 WORKDIR /session

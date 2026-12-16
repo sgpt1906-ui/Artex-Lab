@@ -22,8 +22,7 @@ RUN set -eux; \
     echo "no" | avdmanager create avd -n lab -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force; \
     mkdir -p /opt/avd_template && cp -a "$HOME/.android/avd/." /opt/avd_template/
 RUN set -eux; \
-    url="$(python3 -c 'import json,urllib.request; d=json.load(urllib.request.urlopen("https://api.github.com/repos/frida/frida/releases/latest")); print(next(a["browser_download_url"] for a in d["assets"] if "frida-server" in a["name"] and "android-x86_64" in a["name"] and a["name"].endswith(".xz")))')"; \
-    curl -fsSL -o /tmp/frida-server.xz "$url"; \
+    curl -fsSL -o /tmp/frida-server.xz https://github.com/frida/frida/releases/download/17.32.0/frida-server-17.32.0-android-x86_64.xz; \
     xz -d -c /tmp/frida-server.xz > /usr/local/bin/frida-server; chmod +x /usr/local/bin/frida-server; rm /tmp/frida-server.xz
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir \
     frida-tools mitmproxy androguard pyaxmlparser pefile
