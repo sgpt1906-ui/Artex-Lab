@@ -1,0 +1,88 @@
+name: Lab session
+
+on:
+  workflow_dispatch:
+    inputs:
+      session_id:
+        description: "Opaque UUID4 session id"
+        required: true
+      lab:
+        description: "Lab container image"
+        required: true
+        type: choice
+        options:
+          - static
+          - android
+          - windows
+      minutes:
+        description: "Max session runtime in minutes"
+        required: false
+        default: "330"
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: lab-${{ inputs.session_id }}
+  cancel-in-progress: true
+
+jobs:
+  lab:
+    if: github.repository == 'sgpt1906-ui/Artex-Lab' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install age, rclone, zstd
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rclone zstd
+          curl -fsSL -o /tmp/age.tar.gz "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz"
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  /tmp/age.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/age.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/age/age /tmp/age/age-keygen /usr/local/bin/
+          rm -rf /tmp/age /tmp/age.tar.gz
+          age --version
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          docker system prune -af || true
+          df -h /
+
+      - name: Prepare credentials and KVM
+        env:
+          LAB_DRIVE_RCLONE_CONFIG: ${{ secrets.LAB_DRIVE_RCLONE_CONFIG }}
+          LAB_AGE_IDENTITY: ${{ secrets.LAB_AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$LAB_DRIVE_RCLONE_CONFIG" > "$RUNNER_TEMP/lab-rclone.conf"
+          printf '%s\n' "$LAB_AGE_IDENTITY" > "$RUNNER_TEMP/lab-age.key"
+          if [ "${{ inputs.lab }}" = "android" ]; then
+            sudo chmod 666 /dev/kvm 2>/dev/null || true
+          fi
+          {
+            echo "RCLONE_CONFIG=$RUNNER_TEMP/lab-rclone.conf"
+            echo "LAB_DRIVE_REMOTE=gdrive:"
+            echo "LAB_AGE_KEY=$RUNNER_TEMP/lab-age.key"
+            echo "LAB_AGE_RECIPIENT=${{ secrets.LAB_AGE_RECIPIENT }}"
+            echo "LAB_GHCR_TOKEN=${{ secrets.LAB_GHCR_TOKEN }}"
+          } >> "$GITHUB_ENV"
+
+      - name: Run persistent lab session
+        run: |
+          python3 scripts/lab_session.py \
+            --session-id "${{ inputs.session_id }}" \
+            --lab "${{ inputs.lab }}" \
+            --minutes "${{ inputs.minutes }}"
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker stop -t 10 lab 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/lab-rclone.conf" "$RUNNER_TEMP/lab-age.key" || true
